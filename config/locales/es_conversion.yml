@@ -1,0 +1,5 @@
+es:
+  redmine_notebook_preview_error_missing_jupyter: "Jupyter no existe o no se puede ejecutar en %{path}. Comprueba los ajustes del plugin o la variable de entorno JUPYTER_BIN."
+  redmine_notebook_preview_error_oversized_notebook: "El cuaderno es demasiado grande para la vista previa (máximo %{size} MB)."
+  redmine_notebook_preview_error_timeout: "nbconvert tardó más de %{seconds} segundos."
+  redmine_notebook_preview_error_unknown_conversion: "nbconvert falló sin devolver un mensaje de diagnóstico."

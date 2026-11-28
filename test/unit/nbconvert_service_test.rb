@@ -62,6 +62,16 @@ class NbconvertServiceTest < ActiveSupport::TestCase
     assert_equal 'conversion failed', NbconvertService.cached_error(4)
   end
 
+  test 'cached conversion error follows the current language' do
+    Setting.plugin_redmine_notebook_preview = Setting.plugin_redmine_notebook_preview.merge(
+      'jupyter_bin' => '/nonexistent/jupyter'
+    )
+    attachment = stub_attachment_with_file('analysis.ipynb', '{}')
+    assert_equal :error, NbconvertService.convert(attachment)
+    assert_includes I18n.with_locale(:en) { NbconvertService.cached_error(attachment.id) }, 'Jupyter was not found'
+    assert_includes I18n.with_locale(:es) { NbconvertService.cached_error(attachment.id) }, 'Jupyter no existe'
+  end
+
   # ---------------------------------------------------------------------------
   # notebook_dynamic?
   # ---------------------------------------------------------------------------

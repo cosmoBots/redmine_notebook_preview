@@ -1,0 +1,5 @@
+en:
+  redmine_notebook_preview_error_missing_jupyter: "Jupyter was not found or is not executable at %{path}. Check the plugin settings or the JUPYTER_BIN environment variable."
+  redmine_notebook_preview_error_oversized_notebook: "The notebook is too large to preview (maximum %{size} MB)."
+  redmine_notebook_preview_error_timeout: "nbconvert took longer than %{seconds} seconds."
+  redmine_notebook_preview_error_unknown_conversion: "nbconvert failed without returning a diagnostic."

@@ -4,6 +4,7 @@ module RedmineNotebookPreview
     CONVERSION_TIMEOUT = 60 # seconds
     ERROR_MAX_BYTES = 10_240 # 10 KB
     MAX_NOTEBOOK_SIZE = 50 * 1024 * 1024 # 50 MB
+    LOCALIZED_ERRORS = %w[missing_jupyter oversized_notebook timeout unknown_conversion].freeze
 
     # Converts a .ipynb file to an HTML fragment and stores it in the cache.
     # Returns:
@@ -26,20 +27,19 @@ module RedmineNotebookPreview
       jupyter_bin = setting('jupyter_bin')
 
       unless File.executable?(jupyter_bin)
-        write_error(error_path, "jupyter binary not found or not executable: #{jupyter_bin}\n" \
-                                "Check plugin settings or JUPYTER_BIN environment variable.")
+        write_localized_error(error_path, 'missing_jupyter', path: jupyter_bin)
         return :error
       end
 
       if File.size(ipynb_path) > MAX_NOTEBOOK_SIZE
-        write_error(error_path, "Notebook file is too large to preview (max #{MAX_NOTEBOOK_SIZE / 1024 / 1024} MB).")
+        write_localized_error(error_path, 'oversized_notebook', size: MAX_NOTEBOOK_SIZE / 1024 / 1024)
         return :error
       end
 
       stdout, stderr, timed_out = run_nbconvert(jupyter_bin, ipynb_path)
 
       if timed_out
-        write_error(error_path, "nbconvert timed out after #{CONVERSION_TIMEOUT} seconds.")
+        write_localized_error(error_path, 'timeout', seconds: CONVERSION_TIMEOUT)
         return :error
       end
 
@@ -56,7 +56,11 @@ module RedmineNotebookPreview
         end
         :ok
       else
-        write_error(error_path, stderr.presence || 'Unknown nbconvert error')
+        if stderr.present?
+          write_error(error_path, stderr)
+        else
+          write_localized_error(error_path, 'unknown_conversion')
+        end
         :error
       end
 
@@ -86,7 +90,17 @@ module RedmineNotebookPreview
     # Returns the cached error message or nil
     def self.cached_error(attachment_id)
       path = error_cache_path(attachment_id)
-      File.read(path) if File.exist?(path)
+      return unless File.exist?(path)
+
+      cached = File.read(path)
+      return cached unless cached.start_with?("notebook-preview-i18n\n")
+
+      error = JSON.parse(cached.lines.drop(1).join, symbolize_names: true)
+      return cached unless LOCALIZED_ERRORS.include?(error[:code])
+
+      I18n.t("redmine_notebook_preview_error_#{error[:code]}", **error.fetch(:values))
+    rescue JSON::ParserError
+      cached
     end
 
     # Returns :ok, :error or :none depending on cache state
@@ -227,6 +241,10 @@ module RedmineNotebookPreview
     def self.write_error(path, message)
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, message.to_s.byteslice(0, ERROR_MAX_BYTES))
+    end
+
+    def self.write_localized_error(path, code, **values)
+      write_error(path, "notebook-preview-i18n\n#{JSON.generate(code: code, values: values)}")
     end
 
 
